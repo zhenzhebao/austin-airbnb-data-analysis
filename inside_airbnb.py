@@ -4,12 +4,11 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 import json
 from wordcloud import WordCloud
+from matplotlib.colors import ListedColormap
 
 import nltk
 nltk.download('punkt_tab')
-nltk.download('wordnet')
 
-from nltk.corpus import stopwords
 from nltk import FreqDist
 from nltk.util import ngrams
 from nltk.tokenize import MWETokenizer
@@ -19,9 +18,8 @@ df=pd.read_csv('/content/drive/MyDrive/Data Analytics/insideairbnb_Austin/listin
 """## Data Cleaning"""
 
 pd.set_option('display.max_columns', df.shape[1])
-df.head()
-
-df.info()
+#df.head()
+#df.info()
 
 """### Remove Duplicates"""
 
@@ -58,18 +56,47 @@ Follwing columns are dropped:
 3.  scrape_id
 4.  last_scraped
 5.  source
-6.  picture_url
-7.  host_id
-8.  host_url
-9.  host_profile_id
-10. host_profile_url
-11. host_name
-12. host_picture_url
-13. calendar_last_scraped
+6.  name
+7.  description
+8.  picture_url
+9.  host_url
+10.  host_profile_id
+11. host_profile_url
+12. host_name
+13. host_about
+14. host_picture_url
+15. calendar_last_scraped
+16. license
+17. host_has_profile_pic
+18. host_identity_verified
 """
 
-df.drop(columns=['id', 'listing_url','scrape_id','last_scraped','source','picture_url','host_id', 'host_url',
-                 'host_profile_id', 'host_profile_url','host_name','host_picture_url','calendar_last_scraped'],inplace=True)
+# license has a lot of missing value and this is not relevant to our analysis
+# host has profile pic and host_identity_verified column, almost every value is t not helpful for our analysis
+# print(df['host_has_profile_pic'].value_counts())
+# print(df['host_identity_verified'].value_counts())
+
+
+df.drop(columns=['id', 'listing_url','scrape_id','last_scraped','source','name','description','picture_url', 'host_url',
+                 'host_profile_id', 'host_profile_url','host_name','host_about','host_picture_url','calendar_last_scraped','license',
+                 'host_has_profile_pic','host_identity_verified'],inplace=True)
+
+"""### Correct Data Type"""
+
+df['last_review']=pd.to_datetime(df['last_review'])
+df['first_review']=pd.to_datetime(df['first_review'])
+
+# cleanup bathroom text column and rename it to bathroom
+df['bathrooms_text']=df['bathrooms_text'].str.lower().str.replace('baths','bath').str.replace('private','').str.replace('shared','')
+df['bathrooms_text']=df['bathrooms_text'].str.replace('half-bath','0.5').str.replace('bath','').str.strip()
+df['bathrooms_text']=df['bathrooms_text'].astype(float)
+df.rename(columns={'bathrooms_text':'bathrooms'},inplace=True)
+
+# correct data type for column host_is_superhost
+if df['host_is_superhost'].isna().sum().sum()==0:
+   df['host_is_superhost']=df['host_is_superhost'].replace({'t':True,'f':False})
+
+#df.info()
 
 """### Drop columns that contains same price information
 
@@ -112,19 +139,6 @@ print('Maximum of absolute difference:',round((abs(df_test['calculated_total']-d
 
 del df_test
 df.drop(columns=['price_quote_total_price'],inplace=True)
-
-if abs((df['minimum_nights'][(df['minimum_nights'].isna()==False) &(df['minimum_minimum_nights'].isna()==False)]-df['minimum_minimum_nights'][(df['minimum_nights'].isna()==False) &(df['minimum_minimum_nights'].isna()==False)])).sum()==0:
-   print('minimum_nights and minimum_minimum_nights is the same')
-if len(df[(df['minimum_nights'].isna()==True) &(df['minimum_minimum_nights'].isna()==True)])==df['minimum_nights'].isna().sum():
-   df.drop(columns=['minimum_minimum_nights'],inplace=True)
-
-if abs((df['maximum_nights'][(df['maximum_nights'].isna()==False) & (df['maximum_maximum_nights'].isna()==False)]-df['maximum_maximum_nights'][(df['maximum_nights'].isna()==False) & (df['maximum_maximum_nights'].isna()==False)])).sum()==0:
-   print('maximum_nights and maximum_maximum_nights is the same')
-if len(df[(df['maximum_nights'].isna()==True) & (df['maximum_maximum_nights'].isna()==True)])==df['maximum_nights'].isna().sum():
-   df.drop(columns=['maximum_maximum_nights'],inplace=True)
-
-df.reset_index(drop=True,inplace=True)
-df.drop(columns=['price_quote_raw'],inplace=True)
 
 # # After explore the price_quote_raw column in detail, most information has been stored in price column
 # # Therefore, the price_quote_raw column will be dropped
@@ -200,11 +214,334 @@ df.drop(columns=['price_quote_raw'],inplace=True)
 # df[['price','taxes','total_price','is_available','discount_amount','price_per_night','nightly_subtotal','is_monthly_priced',
 #     'discounted_subtotal','raw_price_line_items']][(df['taxes'].isna()==False)& (df['discount_amount'].isna()==False)]
 
-# correct data type for column host_is_superhost,host_has_profile_pic and host_identity_verified
-if df[['host_is_superhost','host_has_profile_pic','host_identity_verified']].isna().sum().sum()==0:
-   df['host_is_superhost']=df['host_is_superhost'].replace({'t':True,'f':False})
-   df['host_has_profile_pic']=df['host_has_profile_pic'].replace({'t':True,'f':False})
-   df['host_identity_verified']=df['host_identity_verified'].replace({'t':True,'f':False})
+if abs((df['minimum_nights'][(df['minimum_nights'].isna()==False) &(df['minimum_minimum_nights'].isna()==False)]-df['minimum_minimum_nights'][(df['minimum_nights'].isna()==False) &(df['minimum_minimum_nights'].isna()==False)])).sum()==0:
+   print('minimum_nights and minimum_minimum_nights is the same')
+   if len(df[(df['minimum_nights'].isna()==True) &(df['minimum_minimum_nights'].isna()==True)])==df['minimum_nights'].isna().sum():
+          df.drop(columns=['minimum_minimum_nights'],inplace=True)
+
+if abs((df['maximum_nights'][(df['maximum_nights'].isna()==False) & (df['maximum_maximum_nights'].isna()==False)]-df['maximum_maximum_nights'][(df['maximum_nights'].isna()==False) & (df['maximum_maximum_nights'].isna()==False)])).sum()==0:
+   print('maximum_nights and maximum_maximum_nights is the same')
+   if len(df[(df['maximum_nights'].isna()==True) & (df['maximum_maximum_nights'].isna()==True)])==df['maximum_nights'].isna().sum():
+          df.drop(columns=['maximum_maximum_nights'],inplace=True)
+
+df.reset_index(drop=True,inplace=True)
+df.drop(columns=['price_quote_raw'],inplace=True)
+
+#price_quote_checkin_date, price_quote_checkout_date are not relevant to the analysis, they will be dropped
+df.drop(columns=['price_quote_checkin_date','price_quote_checkout_date'],inplace=True)
+# maximum_minimum_nights,minimum_maximum_nights,minimum_nights_avg_ntm,maximum_nights_avg_ntm
+# these columns related to the calendar rule, the host can set different minimum maximum dates based on reservation date
+# these are not relevant to our analysis
+df.drop(columns=['maximum_minimum_nights','minimum_maximum_nights','minimum_nights_avg_ntm','maximum_nights_avg_ntm'],inplace=True)
+
+# # reviewed the individual category in room type and property type column, both columns provide similar information
+# # if i group the property type column, I will introduce non standard definition and the result will close to room type
+# room type and property type has similar information, if i group property type, the result will be closer to room type
+# therefore I will keep room type as it has standard definition
+# print(df['room_type'].value_counts())
+# print(df['property_type'].value_counts())
+df.drop(columns=['property_type'],inplace=True)
+
+"""### Drop columns that are highly correlated with each other"""
+
+#these columns are high correlated, therefore only review_scores_rating column is kept
+df[['review_scores_rating','review_scores_accuracy','review_scores_cleanliness','review_scores_checkin','review_scores_communication',
+'review_scores_location','review_scores_value']].corr()
+
+df.drop(columns=['review_scores_accuracy','review_scores_cleanliness','review_scores_checkin','review_scores_communication',
+'review_scores_location','review_scores_value'],inplace=True)
+
+#becuase theese five columns are highly correlated,
+#therefore, I will only keep number of reviews column as it has most information
+df[['number_of_reviews','number_of_reviews_ltm','number_of_reviews_l30d','number_of_reviews_ly','reviews_per_month']].corr()
+
+# first_review and last_review not related to our analysis
+df.drop(columns=['number_of_reviews_ltm','number_of_reviews_l30d','number_of_reviews_ly','reviews_per_month',
+                 'first_review','last_review'],inplace=True)
+
+# has_availability will be removed becuase almost every value is t
+# availability_eoy, availability_30,availability_60,availability_90,availability_365 are high correlated with each other
+# they are not relevant to our analysis therefore all of them will be removed
+df['has_availability']=df['has_availability'].str.replace('t','1').str.replace('f','0')
+print(df['has_availability'].value_counts())
+print(df[['has_availability','availability_eoy','availability_30','availability_60','availability_90','availability_365','price']].corr())
+
+df.drop(columns=['has_availability','availability_eoy','availability_30','availability_60','availability_90','availability_365'],inplace=True)
+
+"""### Categorize the neighboardhood into broader region"""
+
+list_of_zip_codes=df['neighbourhood_cleansed'].value_counts().to_dict()
+list_of_zip_codes=list(list_of_zip_codes.keys())
+
+# utilize the information from ATX Things to category each listing into broader region based on the zip
+# https://austintexasthings.com/zip$0
+zip_region = {
+# Central Austin
+78701: 'Central Austin',78702: 'Central Austin',78703: 'Central Austin',78704: 'Central Austin',78705: 'Central Austin',
+# East Austin
+78719: 'East Austin',78721: 'East Austin',78722: 'East Austin',78723: 'East Austin',78724: 'East Austin',78725:'East Austin',
+# South & Southeast
+78741: 'South & Southeast',78742: 'South & Southeast',78744: 'South & Southeast',78745: 'South & Southeast',78747: 'South & Southeast',
+78748: 'South & Southeast',78749: 'South & Southeast',
+# North Austin
+78751: 'North Austin',78752: 'North Austin',78753: 'North Austin',78754: 'North Austin',78756: 'North Austin',78757: 'North Austin',
+78758: 'North Austin',78759: 'North Austin',
+# West & Northwest
+78726: 'West & Northwest',78727: 'West & Northwest',78728: 'West & Northwest',78729: 'West & Northwest',78730: 'West & Northwest',
+78731: 'West & Northwest',78732: 'West & Northwest',78733: 'West & Northwest',78735: 'West & Northwest',78746: 'West & Northwest',
+78750: 'West & Northwest',
+# Southwest Austin
+78736: 'Southwest Austin',78737: 'Southwest Austin',78738: 'Southwest Austin',78739: 'Southwest Austin',
+# Far north
+78613: 'Far north',78717: 'Far north',
+# Suburbs & city fringe
+78617: 'Suburbs & city fringe',78652: 'Suburbs & city fringe',78653: 'Suburbs & city fringe',78660: 'Suburbs & city fringe',
+78669: 'Suburbs & city fringe',78734: 'Suburbs & city fringe'
+}
+
+def zip_code_to_region (n):
+    if n in zip_region.keys():
+       return zip_region[n]
+    else:
+      raise Exception ('Unable to find the zip code region mapping')
+
+df['neighbourhood_region']=df['neighbourhood_cleansed'].apply(zip_code_to_region)
+
+plt.figure(figsize=(10,8))
+bars=plt.bar(df['neighbourhood_region'].value_counts().index,df['neighbourhood_region'].value_counts())
+plt.bar_label(bars,fmt='%.0f',padding=1,fontsize=14)
+plt.title('Distribution of Listings',fontsize=25,pad=15)
+plt.ylabel('Freuqncy',fontsize=18,labelpad=10)
+plt.xlabel('Area',fontsize=18,labelpad=10)
+plt.xticks(rotation=45,ha='right',rotation_mode='anchor',fontsize=14)
+plt.tight_layout()
+
+plt.savefig('pic1.png', transparent=True, dpi=300)
+plt.show()
+
+df.drop(columns=['neighbourhood_cleansed','latitude','longitude'],inplace=True)
+
+"""### Categorize the Host location"""
+
+df['host_location']=df['host_location'].str.lower().str.strip()
+def host_location_categorization(n):
+    if type(n)==float:
+       return 'Unknown'
+    elif n=='austin, tx':
+       return 'Austin'
+    elif 'tx' in n or 'texas' in n:
+       return 'In Texas'
+    else:
+       return 'Other Locations'
+df['host_location_grouped']=df['host_location'].apply(host_location_categorization)
+df.drop(columns=['host_location'],inplace=True)
+
+plt.figure(figsize=(8,8))
+plt.pie(df['host_location_grouped'].value_counts(),labels=df['host_location_grouped'].value_counts().index,
+        autopct='%.2f%%',textprops={'fontsize': 18})
+plt.title('Host Location',fontsize=25,pad=15)
+#plt.legend(loc='lower left',fontsize=18,frameon=False)
+
+plt.savefig("pic1.png", transparent=True, dpi=300)
+plt.tight_layout()
+plt.show()
+
+# No information is provided about these two columns
+df.drop(columns=['estimated_occupancy_l365d','estimated_revenue_l365d'],inplace=True)
+
+#confirm no missing value in these columns and the minimum and maximum value are reasonable
+#conver the host time as user or host in years and drop original columns
+print("Missing Values")
+print('hosts_time_as_user_years:',df['hosts_time_as_user_years'].isna().sum(),'hosts_time_as_user_months:',df['hosts_time_as_user_months'].isna().sum())
+print('hosts_time_as_host_years:',df['hosts_time_as_host_years'].isna().sum(),'hosts_time_as_host_months:',df['hosts_time_as_host_months'].isna().sum())
+print('Minimum')
+print('hosts_time_as_user_years:',df['hosts_time_as_user_years'].min(),'hosts_time_as_user_months:',df['hosts_time_as_user_months'].min())
+print('hosts_time_as_host_years:',df['hosts_time_as_host_years'].min(),'hosts_time_as_host_months:',df['hosts_time_as_host_months'].min())
+print('Maximum')
+print('hosts_time_as_user_years:',df['hosts_time_as_user_years'].max(),'hosts_time_as_user_months:',df['hosts_time_as_user_months'].max())
+print('hosts_time_as_host_years:',df['hosts_time_as_host_years'].max(),'hosts_time_as_host_months:',df['hosts_time_as_host_months'].max())
+
+df['hosts_time_as_user']=round((df['hosts_time_as_user_years']+df['hosts_time_as_user_months']/12),2)
+df['hosts_time_as_host']=round((df['hosts_time_as_host_years']+df['hosts_time_as_host_months']/12),2)
+df.drop(columns=['hosts_time_as_user_years','hosts_time_as_user_months','hosts_time_as_host_years','hosts_time_as_host_months'],inplace=True)
+
+plt.figure(figsize=(8,8))
+counts,bars,patches=plt.hist(df['hosts_time_as_user'])
+plt.bar_label(patches,fmt='%.0f',padding=1,fontsize=14)
+plt.title("Hosts Time as User",fontsize=25,pad=15)
+plt.xlabel('Time as users in Year (Host)',fontsize=18,labelpad=10)
+plt.ylabel("Frequency",fontsize=18,labelpad=10)
+plt.xticks(fontsize=14)
+plt.yticks(fontsize=14)
+
+plt.savefig("pic1.png", transparent=True, dpi=300)
+plt.tight_layout()
+plt.show()
+
+plt.figure(figsize=(8,8))
+counts,bars,patches=plt.hist(df['hosts_time_as_host'])
+plt.bar_label(patches,fmt='%.0f',padding=1,fontsize=14)
+plt.title("Hosts Time as Host",fontsize=25,pad=15)
+plt.xlabel('Time as host in Year (Host)',fontsize=18,labelpad=10)
+plt.ylabel("Frequency",fontsize=18,labelpad=10)
+plt.yticks(fontsize=14)
+
+#plt.savefig("pic1.png", transparent=True, dpi=300)
+plt.tight_layout()
+plt.show()
+
+# hosts_time_as_user and hosts_time_as_host are high correlated, therefore we drop hosts_time_as_user
+print(df[['hosts_time_as_user','hosts_time_as_host']].corr())
+df.drop(columns=['hosts_time_as_user'],inplace=True)
+
+# confirm calculated_host_listings_count is the sum of calculated_host_listings_count_entire_homes, calculated_host_listings_count_private_rooms
+# only 2% records this is not the same, therefore will keep calculated_host_listings_count
+'calculated_host_listings_count_shared_rooms'
+if df[['calculated_host_listings_count','calculated_host_listings_count_entire_homes','calculated_host_listings_count_private_rooms',
+'calculated_host_listings_count_shared_rooms']].isna().sum().sum()==0:
+ print(round(len(df[df['calculated_host_listings_count_entire_homes']+df['calculated_host_listings_count_private_rooms']+df['calculated_host_listings_count_shared_rooms']==df['calculated_host_listings_count']])/len(df),2))
+
+df.drop(columns=['calculated_host_listings_count_entire_homes','calculated_host_listings_count_private_rooms',
+'calculated_host_listings_count_shared_rooms'],inplace=True)
+
+"""### Remove extreme value in Accommodates column"""
+
+plt.boxplot([df['accommodates'][df['room_type']=='Entire home/apt'],df['accommodates'][df['room_type']=='Private room']
+             ,df['accommodates'][df['room_type']=='Hotel room'],df['accommodates'][df['room_type']=='Shared room']],)
+plt.title('Number of accommodates acorss different Room Type')
+plt.xticks([1,2,3,4,],['Entire home/apt','Private room','Hotel room','Shared room'])
+plt.show()
+
+def find_outlier(n):
+    Q1=n.quantile(0.25)
+    Q3=n.quantile(0.75)
+    IQR=Q3-Q1
+    Lower_bound=Q1-1.5*IQR
+    Upper_bound=Q3+1.5*IQR
+    return (Lower_bound,Upper_bound)
+
+# check outlier and removed them for accommodates column by room type
+# Entire home/apt
+Lower_bound,Upper_bound=find_outlier(df['accommodates'][df['room_type']=='Entire home/apt'])
+
+df_test=df['accommodates'][df['room_type']=='Entire home/apt']
+df_test[(df_test<Lower_bound)|(df_test>Upper_bound)].index
+df.drop(index=list(df_test[(df_test<Lower_bound)|(df_test>Upper_bound)].index),inplace=True)
+
+# Private room
+Lower_bound,Upper_bound=find_outlier(df['accommodates'][df['room_type']=='Private room'])
+
+df_test=df['accommodates'][df['room_type']=='Private room']
+df_test[(df_test<Lower_bound)|(df_test>Upper_bound)].index
+df.drop(index=list(df_test[(df_test<Lower_bound)|(df_test>Upper_bound)].index),inplace=True)
+
+# Hotel room
+Lower_bound,Upper_bound=find_outlier(df['accommodates'][df['room_type']=='Hotel room'])
+
+df_test=df['accommodates'][df['room_type']=='Hotel room']
+df_test[(df_test<Lower_bound)|(df_test>Upper_bound)].index
+df.drop(index=list(df_test[(df_test<Lower_bound)|(df_test>Upper_bound)].index),inplace=True)
+
+# Shared room
+Lower_bound,Upper_bound=find_outlier(df['accommodates'][df['room_type']=='Shared room'])
+
+df_test=df['accommodates'][df['room_type']=='Shared room']
+df_test[(df_test<Lower_bound)|(df_test>Upper_bound)]
+df.drop(index=list(df_test[(df_test<Lower_bound)|(df_test>Upper_bound)].index),inplace=True)
+
+del df_test
+df.reset_index(drop=True,inplace=True)
+
+"""### Remove the extreme value from Price column"""
+
+plt.boxplot(df['price'])
+plt.title('Distribution of Price')
+
+plt.show()
+
+Lower_bound,Upper_bound=find_outlier(df['price'])
+df.drop(index=df['price'][(df['price']<Lower_bound )| (df['price']>Upper_bound)].index,inplace=True)
+df.reset_index(drop=True,inplace=True)
+
+"""### Fill Missing Value"""
+
+# beds
+plt.boxplot([df['beds'][(df['beds'].isna()==False) &(df['room_type']=='Entire home/apt')],
+             df['beds'][(df['beds'].isna()==False) &(df['room_type']=='Private room')],
+             df['beds'][(df['beds'].isna()==False) &(df['room_type']=='Hotel room')],
+             df['beds'][(df['beds'].isna()==False) &(df['room_type']=='Shared room')]])
+plt.title('Number of Beds per Room Type')
+plt.xticks([1,2,3,4],['Entire home/apt','Private room','Hotel room','Shared room'])
+
+plt.show()
+
+df.loc[df['beds'][(df['beds'].isna()==True) & (df['room_type']=='Entire home/apt')].index,'beds']=df['beds'][(df['beds'].isna()==False) & (df['room_type']=='Entire home/apt')].mode()[0]
+df.loc[df['beds'][(df['beds'].isna()==True) &(df['room_type']=='Private room')].index,'beds']=df['beds'][(df['beds'].isna()==False) &(df['room_type']=='Private room')].mode()[0]
+df.loc[df['beds'][(df['beds'].isna()==True) &(df['room_type']=='Hotel room')].index,'beds']=df['beds'][(df['beds'].isna()==False) &(df['room_type']=='Hotel room')].mode()[0]
+
+df.reset_index(drop=True,inplace=True)
+
+# bedrooms
+plt.boxplot([df['bedrooms'][(df['bedrooms'].isna()==False)& (df['room_type']=='Entire home/apt')],
+             df['bedrooms'][(df['bedrooms'].isna()==False)& (df['room_type']=='Private room')],
+             df['bedrooms'][(df['bedrooms'].isna()==False)& (df['room_type']=='Hotel room')],
+             df['bedrooms'][(df['bedrooms'].isna()==False)& (df['room_type']=='Shared room')]
+             ])
+plt.title('Number of bedrooms per room type')
+plt.xticks([1,2,3,4],['Entire home/apt','Private room','Hotel room','Shared room'])
+
+plt.show()
+
+df.loc[df['bedrooms'][(df['bedrooms'].isna()==True)& (df['room_type']=='Entire home/apt')].index,'bedrooms']=df['bedrooms'][(df['bedrooms'].isna()==False)& (df['room_type']=='Entire home/apt')].mode()[0]
+
+#bathrooms
+plt.boxplot([df['bathrooms'][(df['bathrooms'].isna()==False)& (df['room_type']=='Entire home/apt')],
+             df['bathrooms'][(df['bathrooms'].isna()==False)& (df['room_type']=='Private room')],
+             df['bathrooms'][(df['bathrooms'].isna()==False)& (df['room_type']=='Hotel room')],
+             df['bathrooms'][(df['bathrooms'].isna()==False)& (df['room_type']=='Shared room')]
+             ])
+plt.title('Number of bathrooms per room type')
+plt.xticks([1,2,3,4],['Entire home/apt','Private room','Hotel room','Shared room'])
+plt.show()
+
+df.loc[df['bathrooms'][(df['bathrooms'].isna()==True)& (df['room_type']=='Entire home/apt')].index,'bathrooms']=df['bathrooms'][(df['bathrooms'].isna()==False)& (df['room_type']=='Entire home/apt')].mode()[0]
+df.loc[df['bathrooms'][(df['bathrooms'].isna()==True)& (df['room_type']=='Private room')].index,'bathrooms']=df['bathrooms'][(df['bathrooms'].isna()==False)& (df['room_type']=='Private room')].mode()[0]
+df.loc[df['bathrooms'][(df['bathrooms'].isna()==True)& (df['room_type']=='Hotel room')].index,'bathrooms']=df['bathrooms'][(df['bathrooms'].isna()==False)& (df['room_type']=='Hotel room')].mode()[0]
+
+# plt.boxplot([df['host_listings_count'][(df['room_type']=='Entire home/apt')],
+#              df['host_listings_count'][(df['room_type']=='Private room')],
+#              df['host_listings_count'][(df['room_type']=='Hotel room')],
+#              df['host_listings_count'][(df['room_type']=='Shared room')]
+#              ])
+# plt.title('Number of bathrooms per room type')
+# plt.xticks([1,2,3,4],['Entire home/apt','Private room','Hotel room','Shared room'])
+# plt.show()
+
+# review score rating is in range 1-5 therefore, null value will be filled with 0
+print(df['review_scores_rating'].min(),df['review_scores_rating'].max())
+df['review_scores_rating']=df['review_scores_rating'].fillna(0)
+
+# since accommodates, bathrooms, bedrooms, and beds are high correlated
+# therefore we will only keep accommodates column
+# minimum nights and maximum nights are not relevant to our analysis, therefore both columns will be removed
+# remove host id
+df[list(df.dtypes[(df.dtypes==int)|(df.dtypes==float)].index)].corr()
+df.drop(columns=['host_id','bathrooms','bedrooms','beds','minimum_nights','maximum_nights'],inplace=True)
+
+df.describe()
+
+df[list(df.dtypes[(df.dtypes==int)|(df.dtypes==float)].index)].corr()
+
+"""### Check the Skewness of the data"""
+
+df[list(df.dtypes[(df.dtypes==int)|(df.dtypes==float)].index)].skew()
+
+df.hist()
+
+plt.tight_layout()
+plt.show()
+
+"""### Text Mining (Ammenities Column)"""
 
 # clean up the amentities column
 def clean_result(n):
@@ -215,8 +552,6 @@ def clean_result(n):
      return clean_result
 
 df['amenities']=df['amenities'].apply(clean_result)
-
-"""### Text Mining (Ammenities Column)"""
 
 amenities=[]
 for i in range(len(df)):
@@ -351,7 +686,7 @@ stop_words=set(['on', 'and','premises', 'gas', 'in', 'unit', 'building', 'at', '
             'google','home','oil of olay','full size','jbl','alexa','kitchen aid','travel size','galanz','brand','range','of',
             'clothing storage','bronner','sony','olay','wii','aeg','yamaha','radiant','aesop','miele','zline','eco','viking','wolf','no',
             'dacor','bertazzoni','generic','otc','puracy','varies','luxury','everyone','aveda','maytag','organics','vegan',
-            'tresemme','smeg','marshall','botanicals','honest'])
+            'tresemme','smeg','marshall','botanicals','honest','fragrance','liquid'])
 
 
 
@@ -400,13 +735,13 @@ term_frequency=display_term_frequency(fourgrams)
 # updated version of the multi_word terms
 multi_word_terms=[('body', 'soap'), ('children', 'books', 'toys'), ('dishes', 'silverware'), ('outlet', 'covers'), ('baking', 'sheet'),
 ('clothing', 'storage'), ('fire', 'tv'), ('dvd', 'player'), ('smart', 'lock'), ('pool', 'view'), ('ev', 'charger'), ('security', 'cameras'),
-('noise', 'monitors'), ('cleaning', 'products'), ('valley', 'view'), ('lake', 'view'),
+('noise', 'monitors'), ('cleaning', 'products'), ('valley', 'view'), ('lake', 'view'), ('beach','view'),
 ('ethernet', 'connection'), ('patio', 'balcony'), ('hot', 'water', 'kettle'), ('smoke', 'alarm'), ('children', 'playroom'), ('wine', 'glasses'),
 ('cooking', 'basics'), ('closet', 'dresser'), ('drying', 'rack', 'clothing'), ('mini', 'fridge'), ('dining', 'table'), ('fire', 'extinguisher'),
 ('bed', 'linens'), ('fire', 'pit'), ('dining', 'area'), ('city', 'skyline', 'view'), ('books', 'reading', 'material'), ('board', 'games'),
 ('fireplace', 'guards'), ('children', 'dinnerware'), ('smoking', 'allowed'), ('hbo', 'max'), ('barbecue', 'utensils'),
 ('stationary', 'bike'), ('river', 'view'), ('lake', 'access'), ('trash', 'compactor'), ('hot', 'tub'), ('changing', 'table'), ('window', 'ac'),
-('amazon', 'prime'), ('drying', 'rack'), ('courtyard', 'view'), ('apple', 'tv'),
+('amazon', 'prime'), ('drying', 'rack'), ('courtyard', 'view'), ('apple', 'tv'),('life','size','games'),
 ('bbq', 'grill'), ('long', 'term', 'stays', 'allowed'), ('amazon', 'prime', 'video'), ('bread', 'maker'), ('record', 'player'),
 ('valet', 'parking'), ('hair', 'dryer'), ('sun', 'loungers'), ('ping', 'pong', 'table'), ('fast', 'wifi'), ('window', 'guards'),
 ('arcade', 'games'), ('exterior', 'security', 'cameras'), ('bowling', 'alley'), ('workout', 'bench'), ('game', 'console'),
@@ -476,7 +811,7 @@ synonyms={'hdtv':'tv','roku tv':'tv','apple tv':'streaming service','fire tv':'s
           'fireplace guards':'children and baby amenities','baby safety gates':'children and baby amenities','elliptical':'exercise equipment',
           'table corner guards':'children and baby amenities','baby bath':'children and baby amenities','treadmill':'exercise equipment',
           'baby monitor':'children and baby amenities','children bikes':'children and baby amenities','crib':'children and baby amenities',
-          'changing table':'children and baby amenities','ceiling fan':'heating and cooling amenities',
+          'changing table':'children and baby amenities','ceiling fan':'heating and cooling amenities','life size games':'recreational activities',
           'heating':'heating and cooling amenities','air conditioning':'heating and cooling amenities','bed linens':'bedding amenities',
           'pillows blankets':'bedding amenities','fans':'heating and cooling amenities','smoke alarm':'safety equipment',
           'carbon monoxide alarm':'safety equipment','fire extinguisher':'safety equipment','first aid kit':'safety equipment',
@@ -518,25 +853,41 @@ fourgrams=produce_ngrams(multi_word_tokens_stopword_removed,4)
 term_frequency=display_term_frequency(fourgrams)
 print(term_frequency.head(50))
 
-"""### Plot the result"""
+"""### Plot the result (Amenities column)"""
+
+custom_colors = ListedColormap([
+    '#1F77B4',  # Blue
+    '#194E78',  # Dark blue
+    '#236B35',  # Green
+    '#704334',  # Brown
+    '#963B70',  # Dark pink
+    '#414C68',  # Slate blue
+    '#782D46',  # Burgundy
+    '#633B83',  # Purple
+    '#146B73',  # Teal
+    '#A52828'   # Red
+])
 
 term_frequency=display_term_frequency(multi_word_tokens_stopword_removed)
 plt.figure(figsize=(12, 8))
 
-wc = WordCloud(width=1000, height=600,
-               background_color='white')
+wc = WordCloud(width=1000, height=600,background_color=None,mode='RGBA',colormap=custom_colors,prefer_horizontal=1.0,random_state=42)
 wc.generate_from_frequencies(term_frequency.set_index('Term')['Term Frequency'].to_dict())
 
 plt.imshow(wc, interpolation='bilinear')
 plt.axis('off')
+
+plt.savefig('pic1.png', transparent=True, dpi=300,bbox_inches='tight', pad_inches=0)
 plt.show()
 
-plt.figure(figsize=(10,6))
+plt.figure(figsize=(12,10))
 bars=plt.bar(term_frequency.head(10)['Term'],term_frequency.head(10)['Term Frequency'])
-plt.title('Common Amenities')
-plt.xlabel('Amenities')
-plt.ylabel("Frequency")
-plt.xticks(rotation=340)
-plt.bar_label(bars,padding=1)
+plt.title('Common Amenities',fontsize=25,pad=15)
+plt.xlabel('Amenities',fontsize=18,labelpad=10)
+plt.ylabel("Frequency",fontsize=18,labelpad=10)
+plt.xticks(rotation=45,ha='right',rotation_mode='anchor',fontsize=14)
+plt.bar_label(bars,fmt='%.0f', padding=1,fontsize=14)
 plt.tight_layout()
+
+plt.savefig('pic1.png', transparent=True, dpi=300)
 plt.show()
