@@ -268,7 +268,7 @@ print(df[['has_availability','availability_eoy','availability_30','availability_
 
 df.drop(columns=['has_availability','availability_eoy','availability_30','availability_60','availability_90','availability_365'],inplace=True)
 
-"""### Categorize the neighboardhood into broader region"""
+"""### Categorize the neighborhood  into broader region"""
 
 list_of_zip_codes=df['neighbourhood_cleansed'].value_counts().to_dict()
 list_of_zip_codes=list(list_of_zip_codes.keys())
@@ -549,7 +549,7 @@ df.hist()
 plt.tight_layout()
 plt.show()
 
-"""### Text Mining (Ammenities Column)"""
+"""### Text Mining (Amenities Column)"""
 
 # clean up the amentities column
 def clean_result(n):
