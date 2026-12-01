@@ -309,10 +309,10 @@ df['neighbourhood_region']=df['neighbourhood_cleansed'].apply(zip_code_to_region
 
 plt.figure(figsize=(10,8))
 bars=plt.bar(df['neighbourhood_region'].value_counts().index,df['neighbourhood_region'].value_counts())
-plt.bar_label(bars,fmt='%.0f',padding=1,fontsize=14)
-plt.title('Distribution of Listings',fontsize=25,pad=15)
-plt.ylabel('Freuqncy',fontsize=18,labelpad=10)
-plt.xlabel('Area',fontsize=18,labelpad=10)
+plt.bar_label(bars,fmt='{:,.0f}',padding=1,fontsize=14)
+plt.title('Listings by Region',fontsize=25,pad=15)
+plt.ylabel('Number of Listings',fontsize=18,labelpad=10)
+plt.xlabel('Region',fontsize=18,labelpad=10)
 plt.xticks(rotation=45,ha='right',rotation_mode='anchor',fontsize=14)
 plt.tight_layout()
 
@@ -336,14 +336,16 @@ def host_location_categorization(n):
 df['host_location_grouped']=df['host_location'].apply(host_location_categorization)
 df.drop(columns=['host_location'],inplace=True)
 
+print((df.groupby(by='host_id')['host_location_grouped'].agg('unique').apply(len)>1).sum())
 plt.figure(figsize=(8,8))
-plt.pie(df['host_location_grouped'].value_counts(),labels=df['host_location_grouped'].value_counts().index,
+plt.pie(df.groupby(by='host_id')['host_location_grouped'].agg('first').value_counts(),labels=df.groupby(by='host_id')['host_location_grouped'].agg('first').value_counts().index,
         autopct='%.2f%%',textprops={'fontsize': 18})
 plt.title('Host Location',fontsize=25,pad=15)
 #plt.legend(loc='lower left',fontsize=18,frameon=False)
 
-plt.savefig("pic1.png", transparent=True, dpi=300)
 plt.tight_layout()
+plt.savefig("pic1.png", transparent=True, dpi=300)
+
 plt.show()
 
 # No information is provided about these two columns
@@ -365,29 +367,35 @@ df['hosts_time_as_user']=round((df['hosts_time_as_user_years']+df['hosts_time_as
 df['hosts_time_as_host']=round((df['hosts_time_as_host_years']+df['hosts_time_as_host_months']/12),2)
 df.drop(columns=['hosts_time_as_user_years','hosts_time_as_user_months','hosts_time_as_host_years','hosts_time_as_host_months'],inplace=True)
 
+print((df.groupby(by='host_id')['hosts_time_as_user'].agg('unique').apply(len)>1).sum())
 plt.figure(figsize=(8,8))
-counts,bars,patches=plt.hist(df['hosts_time_as_user'])
-plt.bar_label(patches,fmt='%.0f',padding=1,fontsize=14)
-plt.title("Hosts Time as User",fontsize=25,pad=15)
-plt.xlabel('Time as users in Year (Host)',fontsize=18,labelpad=10)
-plt.ylabel("Frequency",fontsize=18,labelpad=10)
-plt.xticks(fontsize=14)
-plt.yticks(fontsize=14)
+counts,bars,patches=plt.hist(df.groupby(by='host_id')['hosts_time_as_user'].agg('max'),bins=[0,2,4,6,8,10,12,14,16,18])
+plt.bar_label(patches,fmt='{:,.0f}',padding=1,fontsize=14)
+plt.title("Time as User",fontsize=25,pad=15)
+plt.xlabel('Years',fontsize=18,labelpad=10)
+plt.ylabel("Number of Hosts",fontsize=18,labelpad=10)
+plt.xticks([0,2,4,6,8,10,12,14,16,18],fontsize=14)
+plt.yticks(range(0, 1201, 200), fontsize=14)
+plt.ylim(0, 1200)
 
-plt.savefig("pic1.png", transparent=True, dpi=300)
 plt.tight_layout()
+plt.savefig("pic1.png", transparent=True, dpi=300)
 plt.show()
 
+print((df.groupby(by='host_id')['hosts_time_as_host'].agg('unique').apply(len)>1).sum())
 plt.figure(figsize=(8,8))
-counts,bars,patches=plt.hist(df['hosts_time_as_host'])
-plt.bar_label(patches,fmt='%.0f',padding=1,fontsize=14)
-plt.title("Hosts Time as Host",fontsize=25,pad=15)
-plt.xlabel('Time as host in Year (Host)',fontsize=18,labelpad=10)
-plt.ylabel("Frequency",fontsize=18,labelpad=10)
-plt.yticks(fontsize=14)
+counts,bars,patches=plt.hist(df.groupby(by='host_id')['hosts_time_as_host'].agg('max'),bins=[0,2,4,6,8,10,12,14,16,18])
+plt.bar_label(patches,fmt='{:,.0f}',padding=1,fontsize=14)
+plt.title("Time as Host",fontsize=25,pad=15)
+plt.xlabel('Years',fontsize=18,labelpad=10)
+plt.ylabel("Number of Hosts",fontsize=18,labelpad=10)
+plt.xticks([0,2,4,6,8,10,12,14,16,18],fontsize=14)
+plt.yticks(range(0, 1201, 200), fontsize=14)
+plt.ylim(0, 1200)
 
-#plt.savefig("pic1.png", transparent=True, dpi=300)
 plt.tight_layout()
+plt.savefig("pic1.png", transparent=True, dpi=300)
+
 plt.show()
 
 # hosts_time_as_user and hosts_time_as_host are high correlated, therefore we drop hosts_time_as_user
@@ -521,10 +529,10 @@ df.loc[df['bathrooms'][(df['bathrooms'].isna()==True)& (df['room_type']=='Hotel 
 print(df['review_scores_rating'].min(),df['review_scores_rating'].max())
 df['review_scores_rating']=df['review_scores_rating'].fillna(0)
 
-# since accommodates, bathrooms, bedrooms, and beds are high correlated
-# therefore we will only keep accommodates column
-# minimum nights and maximum nights are not relevant to our analysis, therefore both columns will be removed
-# remove host id
+# # since accommodates, bathrooms, bedrooms, and beds are high correlated
+# # therefore we will only keep accommodates column
+# # minimum nights and maximum nights are not relevant to our analysis, therefore both columns will be removed
+# # remove host id
 df[list(df.dtypes[(df.dtypes==int)|(df.dtypes==float)].index)].corr()
 df.drop(columns=['host_id','bathrooms','bedrooms','beds','minimum_nights','maximum_nights'],inplace=True)
 
