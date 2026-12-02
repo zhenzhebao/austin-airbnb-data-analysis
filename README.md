@@ -6,4 +6,47 @@ The project focuses on preparing a messy real-world dataset from Inside Airbnb f
 
 Data source: https://insideairbnb.com/get-the-data/
 
+## Tools and Skills
+
+### Software and Programming Languages
+
+- Python
+- Tableau
+
+### Python Packages
+
+- Pandas
+- NumPy
+- Matplotlib
+- NLTK
+- WordCloud
+
+### Data Cleaning and Preparation
+
+- Data Filtering and Aggregation
+- String Manipulation
+- Data Type Conversion
+- Missing Value Treatment
+- Outlier Detection and Removal
+- Variable Selection
+- Variable Derivation
+- Categorical Grouping
+
+### Text Mining
+
+- Text Preprocessing
+- Customized Stop-Word Filtering
+- Rare Term Filtering
+- N-gram Analysis
+- Multiword Term Identification
+- Synonym Mapping
+- Term Frequency Analysis
+
+### Data Analysis
+
+- Exploratory Data Analysis (EDA)
+
+### Communication
+
+- Technical Communication
 
